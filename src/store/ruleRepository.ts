@@ -49,6 +49,7 @@ export function getDefaultState(): PersistedShieldState {
     ],
     customApps: [],
     permissionOverrides: {},
+    githubRepo: 'owner/alertshield',
   };
 }
 
@@ -118,6 +119,10 @@ export function loadShieldState(): PersistedShieldState {
         parsed.permissionOverrides && typeof parsed.permissionOverrides === 'object'
           ? parsed.permissionOverrides
           : {},
+      githubRepo:
+        typeof parsed.githubRepo === 'string' && parsed.githubRepo.trim()
+          ? parsed.githubRepo.trim()
+          : defaults.githubRepo,
     };
   } catch {
     return getDefaultState();

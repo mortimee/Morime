@@ -78,4 +78,5 @@ export interface PersistedShieldState {
   logs: BlockedEvent[];
   customApps: AuditedApp[];
   permissionOverrides: Record<string, AppPermissionOverride>;
+  githubRepo: string;
 }

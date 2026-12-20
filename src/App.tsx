@@ -334,7 +334,14 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'android' && <AndroidProjectView />}
+          {activeTab === 'android' && (
+            <AndroidProjectView
+              githubRepo={state.githubRepo}
+              onUpdateGithubRepo={(repo) =>
+                setState((prev) => ({ ...prev, githubRepo: repo }))
+              }
+            />
+          )}
         </main>
       </div>
 
