@@ -85,6 +85,11 @@ jobs:
             gradle assembleDebug --no-daemon --stacktrace
           fi
 
+      - name: Inspect Build Artifact
+        run: |
+          ls -lh AlertShield/app/build/outputs/apk/debug/app-debug.apk
+          sha256sum AlertShield/app/build/outputs/apk/debug/app-debug.apk
+
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:

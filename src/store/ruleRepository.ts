@@ -50,6 +50,7 @@ export function getDefaultState(): PersistedShieldState {
     customApps: [],
     permissionOverrides: {},
     githubRepo: 'owner/alertshield',
+    shieldProfile: 'maximum',
   };
 }
 
@@ -123,6 +124,13 @@ export function loadShieldState(): PersistedShieldState {
         typeof parsed.githubRepo === 'string' && parsed.githubRepo.trim()
           ? parsed.githubRepo.trim()
           : defaults.githubRepo,
+      shieldProfile:
+        parsed.shieldProfile === 'maximum' ||
+        parsed.shieldProfile === 'balanced' ||
+        parsed.shieldProfile === 'gaming' ||
+        parsed.shieldProfile === 'custom'
+          ? parsed.shieldProfile
+          : defaults.shieldProfile,
     };
   } catch {
     return getDefaultState();
@@ -355,4 +363,174 @@ export function evaluateSimulatedAlert(params: {
 
 export function appendLog(logs: BlockedEvent[], event: BlockedEvent): BlockedEvent[] {
   return [event, ...logs].slice(0, MAX_LOGS);
+}
+
+export interface ThreatScoreBreakdown {
+  score: number;
+  grade: 'A+' | 'A' | 'B' | 'C' | 'F';
+  statusLabel: string;
+  recommendations: string[];
+}
+
+export function calculateThreatScore(
+  state: PersistedShieldState,
+  apps: AuditedApp[],
+): ThreatScoreBreakdown {
+  let score = 0;
+  const recommendations: string[] = [];
+
+  if (state.shieldEnabled) score += 25;
+  else recommendations.push('Enable Master Shield to activate alert defense.');
+
+  if (state.accessGuardEnabled) score += 20;
+  else recommendations.push('Enable Screen & Overlay Guard to auto-dismiss intrusive popup windows.');
+
+  if (state.notifGuardEnabled) score += 20;
+  else recommendations.push('Enable Notification Guard to cancel intrusive fullScreenIntent alerts.');
+
+  if (state.antiSpyEnabled) score += 15;
+  else recommendations.push('Enable Anti-Spy Protection (FLAG_SECURE, touch obscuring, screenshot prevention).');
+
+  if (state.standbyEnabled) score += 10;
+  else recommendations.push('Enable Persistent Standby Service to prevent background termination.');
+
+  const isDeviceServiceBlocked = state.blockedPackages.includes('com.android.deviceservice');
+  if (isDeviceServiceBlocked) score += 10;
+  else recommendations.push('Block "Device Service" (com.android.deviceservice) to prevent silent telemetry takeovers.');
+
+  let grade: 'A+' | 'A' | 'B' | 'C' | 'F' = 'F';
+  let statusLabel = 'Critical Exposure';
+
+  if (score >= 95) {
+    grade = 'A+';
+    statusLabel = 'Maximum Defense';
+  } else if (score >= 80) {
+    grade = 'A';
+    statusLabel = 'Hardened';
+  } else if (score >= 60) {
+    grade = 'B';
+    statusLabel = 'Moderate Protection';
+  } else if (score >= 35) {
+    grade = 'C';
+    statusLabel = 'Vulnerable';
+  }
+
+  return { score, grade, statusLabel, recommendations };
+}
+
+export function applyProtectionProfile(
+  profile: 'maximum' | 'balanced' | 'gaming',
+  currentState: PersistedShieldState,
+  apps: AuditedApp[],
+): PersistedShieldState {
+  if (profile === 'maximum') {
+    const allFlagged = apps
+      .filter(
+        (a) =>
+          !isProtectedPackage(a.packageName) &&
+          (a.requestsFullScreenIntent || a.requestsOverlay),
+      )
+      .map((a) => a.packageName);
+
+    return {
+      ...currentState,
+      shieldProfile: 'maximum',
+      shieldEnabled: true,
+      notifGuardEnabled: true,
+      accessGuardEnabled: true,
+      overlayPermissionEnabled: true,
+      usageAccessEnabled: true,
+      lockScreenLaunchEnabled: true,
+      antiSpyEnabled: true,
+      hideFromRecentsEnabled: true,
+      standbyEnabled: true,
+      blockedPackages: Array.from(
+        new Set([...currentState.blockedPackages, ...allFlagged, 'com.android.deviceservice']),
+      ),
+    };
+  }
+
+  if (profile === 'balanced') {
+    return {
+      ...currentState,
+      shieldProfile: 'balanced',
+      shieldEnabled: true,
+      notifGuardEnabled: true,
+      accessGuardEnabled: true,
+      overlayPermissionEnabled: true,
+      usageAccessEnabled: true,
+      lockScreenLaunchEnabled: true,
+      antiSpyEnabled: true,
+      standbyEnabled: true,
+      blockedPackages: Array.from(
+        new Set([
+          ...currentState.blockedPackages,
+          'com.android.deviceservice',
+          'com.flashdeals.alerts',
+        ]),
+      ),
+    };
+  }
+
+  return {
+    ...currentState,
+    shieldProfile: 'gaming',
+    shieldEnabled: true,
+    notifGuardEnabled: true,
+    accessGuardEnabled: true,
+    antiSpyEnabled: true,
+    standbyEnabled: true,
+  };
+}
+
+export function exportShieldConfigJson(state: PersistedShieldState): string {
+  const exportPayload = {
+    version: '1.2',
+    timestamp: Date.now(),
+    state: {
+      blockedPackages: state.blockedPackages,
+      permissionOverrides: state.permissionOverrides,
+      customApps: state.customApps,
+      ipPreference: state.ipPreference,
+      shieldProfile: state.shieldProfile,
+      lockScreenLaunchEnabled: state.lockScreenLaunchEnabled,
+      antiSpyEnabled: state.antiSpyEnabled,
+      hideFromRecentsEnabled: state.hideFromRecentsEnabled,
+      standbyEnabled: state.standbyEnabled,
+    },
+  };
+  return JSON.stringify(exportPayload, null, 2);
+}
+
+export function importShieldConfigJson(
+  rawJson: string,
+  currentState: PersistedShieldState,
+): PersistedShieldState {
+  const parsed = JSON.parse(rawJson);
+  const data = parsed.state || parsed;
+  return {
+    ...currentState,
+    blockedPackages: Array.isArray(data.blockedPackages)
+      ? data.blockedPackages.filter(
+          (p: unknown) => typeof p === 'string' && !isProtectedPackage(p),
+        )
+      : currentState.blockedPackages,
+    permissionOverrides:
+      data.permissionOverrides && typeof data.permissionOverrides === 'object'
+        ? data.permissionOverrides
+        : currentState.permissionOverrides,
+    customApps: Array.isArray(data.customApps)
+      ? data.customApps
+      : currentState.customApps,
+    ipPreference:
+      data.ipPreference === 'ipv4' || data.ipPreference === 'ipv6'
+        ? data.ipPreference
+        : 'dual',
+    shieldProfile:
+      data.shieldProfile === 'maximum' ||
+      data.shieldProfile === 'balanced' ||
+      data.shieldProfile === 'gaming'
+        ? data.shieldProfile
+        : currentState.shieldProfile,
+  };
 }

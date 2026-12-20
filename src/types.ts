@@ -79,4 +79,5 @@ export interface PersistedShieldState {
   customApps: AuditedApp[];
   permissionOverrides: Record<string, AppPermissionOverride>;
   githubRepo: string;
+  shieldProfile?: 'maximum' | 'balanced' | 'gaming' | 'custom';
 }

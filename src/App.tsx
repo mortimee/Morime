@@ -11,9 +11,11 @@ import {
 } from './types';
 import {
   appendLog,
+  applyProtectionProfile,
   createBlockedEvent,
   evaluateSimulatedAlert,
   getAllApps,
+  importShieldConfigJson,
   loadShieldState,
   saveShieldState,
 } from './store/ruleRepository';
@@ -193,6 +195,22 @@ export default function App() {
     setSimResult(null);
   };
 
+  const handleApplyProfile = (profile: 'maximum' | 'balanced' | 'gaming') => {
+    setState((prev) => applyProtectionProfile(profile, prev, allApps));
+  };
+
+  const handleOptimizeAll = () => {
+    setState((prev) => applyProtectionProfile('maximum', prev, allApps));
+  };
+
+  const handleImportConfig = (json: string) => {
+    try {
+      setState((prev) => importShieldConfigJson(json, prev));
+    } catch {
+      // ignore invalid json
+    }
+  };
+
   const pageTitle: Record<TabId, string> = {
     shield: 'Shield Overview',
     apps: 'App Audit',
@@ -326,6 +344,7 @@ export default function App() {
               blockedPackages={state.blockedPackages}
               logs={state.logs}
               apps={allApps}
+              shieldProfile={state.shieldProfile}
               onToggleShield={handleToggleShield}
               onOpenGuardSetup={(guard) => setGuardSetup(guard)}
               onToggleGuard={handleToggleGuard}
@@ -333,6 +352,10 @@ export default function App() {
               onSelectIpPreference={handleSelectIpPreference}
               onSimulateAlert={handleSimulateAlert}
               onNavigateTab={(tab) => setActiveTab(tab)}
+              onApplyProfile={handleApplyProfile}
+              onOptimizeAll={handleOptimizeAll}
+              onImportConfig={handleImportConfig}
+              currentState={state}
             />
           )}
 
@@ -345,6 +368,14 @@ export default function App() {
               onOpenSettings={(app, focus) => setSettingsModal({ app, focus })}
               onOpenAddApp={() => setShowAddApp(true)}
               onRemoveCustomApp={handleRemoveCustomApp}
+              onBatchBlock={(packages) => {
+                setState((prev) => ({
+                  ...prev,
+                  blockedPackages: Array.from(
+                    new Set([...prev.blockedPackages, ...packages]),
+                  ),
+                }));
+              }}
             />
           )}
 
