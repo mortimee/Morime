@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import JSZip from 'jszip';
 import { Check, Copy, Download, FileCode2, FolderArchive, Github, ExternalLink, Terminal } from 'lucide-react';
 import {
   ANDROID_PROJECT_FILES,
   buildGeneratorScript,
 } from '../data/androidProject';
+import { downloadAlertShieldZip } from '../utils/zipDownloader';
 
 interface AndroidProjectViewProps {
   githubRepo: string;
@@ -81,20 +81,7 @@ git push -u origin main
     if (isZipping) return;
     setIsZipping(true);
     try {
-      const zip = new JSZip();
-      const root = zip.folder('AlertShield');
-      if (root) {
-        for (const file of ANDROID_PROJECT_FILES) {
-          root.file(file.path, file.content);
-        }
-      }
-      const blob = await zip.generateAsync({ type: 'blob' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'AlertShield-Android.zip';
-      link.click();
-      URL.revokeObjectURL(url);
+      await downloadAlertShieldZip();
     } finally {
       setIsZipping(false);
     }
@@ -132,11 +119,20 @@ git push -u origin main
           </div>
 
           <div className="flex flex-col gap-2.5 sm:flex-row lg:flex-col shrink-0">
+            <button
+              type="button"
+              onClick={handleDownloadZip}
+              disabled={isZipping}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition-colors hover:bg-teal-400 disabled:opacity-60 whitespace-nowrap shadow-sm cursor-pointer"
+            >
+              <FolderArchive className="h-4 w-4" />
+              {isZipping ? 'Generating ZIP…' : 'Download Project (.zip)'}
+            </button>
             <a
               href={`https://github.com/${normalizedRepo}/actions/workflows/build-apk.yml`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-500 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-600 whitespace-nowrap"
             >
               <ExternalLink className="h-4 w-4" />
               Open GitHub Actions Run

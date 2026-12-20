@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Shield, LayoutGrid, History, Code2 } from 'lucide-react';
+import { Shield, LayoutGrid, History, Code2, FolderArchive } from 'lucide-react';
 import {
   AlertType,
   AppPermissionOverride,
@@ -17,6 +17,7 @@ import {
   loadShieldState,
   saveShieldState,
 } from './store/ruleRepository';
+import { downloadAlertShieldZip } from './utils/zipDownloader';
 import { isProtectedPackage } from './data/appsCatalog';
 import { ShieldView } from './components/ShieldView';
 import { AppsView } from './components/AppsView';
@@ -38,6 +39,17 @@ export default function App() {
   const [showAddApp, setShowAddApp] = useState(false);
   const [guardSetup, setGuardSetup] = useState<GuardSetupId | null>(null);
   const [simResult, setSimResult] = useState<SimulationResult | null>(null);
+  const [isZippingHeader, setIsZippingHeader] = useState(false);
+
+  const handleDownloadZipDirect = async () => {
+    if (isZippingHeader) return;
+    setIsZippingHeader(true);
+    try {
+      await downloadAlertShieldZip();
+    } finally {
+      setIsZippingHeader(false);
+    }
+  };
 
   useEffect(() => {
     saveShieldState(state);
@@ -268,7 +280,7 @@ export default function App() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <div className="lg:hidden">
               <ToggleSwitch
                 checked={state.shieldEnabled}
@@ -278,10 +290,20 @@ export default function App() {
             </div>
             <button
               type="button"
-              onClick={() => setActiveTab('android')}
-              className="hidden sm:inline-flex items-center rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-teal-800 whitespace-nowrap shrink-0"
+              onClick={handleDownloadZipDirect}
+              disabled={isZippingHeader}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-teal-800 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+              title="Download AlertShield-Android.zip project"
             >
-              Download Android App
+              <FolderArchive className="h-4 w-4" />
+              <span>{isZippingHeader ? 'Preparing ZIP…' : 'Download ZIP (.zip)'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('android')}
+              className="hidden sm:inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Android Project
             </button>
           </div>
         </header>

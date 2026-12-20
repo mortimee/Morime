@@ -10,9 +10,11 @@ import {
   Layers,
   EyeOff,
   Zap,
+  FolderArchive,
 } from 'lucide-react';
 import { AlertType, AuditedApp, BlockedEvent, GuardSetupId } from '../types';
 import { formatTime } from '../data/appsCatalog';
+import { downloadAlertShieldZip } from '../utils/zipDownloader';
 import { ToggleSwitch } from './ToggleSwitch';
 
 interface ShieldViewProps {
@@ -84,6 +86,17 @@ export function ShieldView({
   const [simType, setSimType] = useState<AlertType>('Full-Screen Notification');
   const [simDetail, setSimDetail] = useState('');
   const [fromLauncher, setFromLauncher] = useState(false);
+  const [isDownloadingZip, setIsDownloadingZip] = useState(false);
+
+  const handleDownloadZip = async () => {
+    if (isDownloadingZip) return;
+    setIsDownloadingZip(true);
+    try {
+      await downloadAlertShieldZip();
+    } finally {
+      setIsDownloadingZip(false);
+    }
+  };
 
   const allGuardsActive = notifGuardEnabled && accessGuardEnabled;
   const fullyProtected = shieldEnabled && allGuardsActive && standbyEnabled;
@@ -165,6 +178,17 @@ export function ShieldView({
                 <span>IP: {ipPreference.toUpperCase()}</span>
                 <span aria-hidden="true">·</span>
                 <span>{standbyEnabled ? 'Standby On' : 'Standby Off'}</span>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={handleDownloadZip}
+                  disabled={isDownloadingZip}
+                  className="inline-flex items-center gap-1 font-semibold text-teal-800 hover:text-teal-950 underline cursor-pointer"
+                  title="Download complete Android project as .zip"
+                >
+                  <FolderArchive className="h-3.5 w-3.5" />
+                  {isDownloadingZip ? 'Preparing ZIP…' : 'Download ZIP (.zip)'}
+                </button>
               </div>
             </div>
           </div>
